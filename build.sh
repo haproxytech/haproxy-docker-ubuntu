@@ -51,6 +51,65 @@ RELEASES_CACHE=$(mktemp -d) || exit 1
 trap 'rm -rf "$RELEASES_CACHE"' EXIT
 export RELEASES_CACHE
 
+HAPROXY_SRC_URL="https://www.haproxy.org/download"
+CURL=(curl -sfSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60)
+
+# Once the newest branch, the development one, has its first stable release
+# on haproxy.org, make it the stable branch and add the next development
+# branch as a copy of it: update.sh then pins the next branch's release and
+# its src/devel/ download, and the branch loop commits and tags it. This runs
+# before the loop so that every tag of this run already sees the new
+# STABLE_BRANCH, and on every run, so that a next branch that haproxy.org does
+# not list yet gets added later
+promote_branch() {
+	local devel releases latest index next
+	devel=$(tail -1 <<<"$HAPROXY_BRANCHES")
+	releases=$("${CURL[@]}" "$HAPROXY_SRC_URL/$devel/src/releases.json") || return 1
+	latest=$(jq -r '.latest_release // empty' <<<"$releases") || return 1
+	if ! [[ "$latest" =~ ^${devel//./\\.}\.[0-9]+$ ]]; then
+		return 0
+	fi
+
+	if [ "$devel" != "$HAPROXY_CURRENT_BRANCH" ]; then
+		echo "Promoting $devel to stable branch"
+		echo "$devel" >STABLE_BRANCH
+		# The usage examples follow the stable branch
+		sed -i "s!:s6-${HAPROXY_CURRENT_BRANCH//./\\.}\b!:s6-$devel!g" README_short.md
+		if ! git commit -m "Promote $devel to stable branch" -- STABLE_BRANCH README_short.md; then
+			git checkout HEAD -- STABLE_BRANCH README_short.md
+			return 1
+		fi
+		HAPROXY_CURRENT_BRANCH="$devel"
+	fi
+
+	# The lowest branch above devel in the download index, 3.6 as well as 4.0
+	index=$("${CURL[@]}" "$HAPROXY_SRC_URL/") || return 1
+	next=$(grep -oE '"[0-9]+\.[0-9]+/"' <<<"$index" | tr -d '"/' | { cat; echo "$devel"; } |
+		sort -uV | awk -v d="$devel" 'f {print; exit} $0 == d {f=1}')
+	if [ -z "$next" ]; then
+		echo "No development branch after $devel on haproxy.org yet"
+		return 0
+	fi
+
+	echo "Adding $next development branch"
+	cp -a "$devel" "$next"
+	sed -i "s!/${devel//./\\.}/!/$next/!g" "$next/haproxy.cfg"
+	# Staged only, so that a failed update removes it again (reset_branch)
+	git add -- "$next"
+	HAPROXY_BRANCHES+=$'\n'"$next"
+}
+
+# Put branch directory $1 back as it is in HEAD; a branch directory that was
+# never committed, added by promote_branch, is removed
+reset_branch() {
+	if git cat-file -e "HEAD:$1" 2>/dev/null; then
+		git checkout HEAD -- "$1"
+	else
+		git rm -rqf -- "$1"
+		rm -rf -- "$1"
+	fi
+}
+
 test_image() {
 	local dockerfile="$1" tag="$2" context="$3"
 
@@ -138,6 +197,11 @@ push_release() {
 		}
 }
 
+PROMOTE_FAILED=""
+if ! promote_branch; then
+	PROMOTE_FAILED="Failure promoting the development branch"
+fi
+
 for i in $HAPROXY_BRANCHES; do
 	echo "Building HAProxy $i"
 
@@ -161,7 +225,7 @@ for i in $HAPROXY_BRANCHES; do
 	elif [ "$UPDATE_STATUS" -ne 0 ]; then
 		echo "Failure updating $i branch"
 		HAPROXY_FAILED="$HAPROXY_FAILED $i"
-		git checkout -- "$i"
+		reset_branch "$i"
 		continue
 	fi
 
@@ -187,7 +251,7 @@ for i in $HAPROXY_BRANCHES; do
 	if [ -n "$DOWNGRADE" ]; then
 		echo "Refusing to downgrade $DOWNGRADE in $i branch"
 		HAPROXY_FAILED="$HAPROXY_FAILED $i"
-		git checkout -- "$i"
+		reset_branch "$i"
 		continue
 	fi
 
@@ -198,7 +262,7 @@ for i in $HAPROXY_BRANCHES; do
 			[ "$DATAPLANE_V2_MINOR_OLD" = "$DATAPLANE_V2_MINOR" ] &&
 			[ "$GOPHERD_VERSION_OLD" = "$GOPHERD_VERSION" ]; then
 			echo "No new releases, not building $i branch"
-			git checkout -- "$i"
+			reset_branch "$i"
 			continue
 		fi
 	fi
@@ -207,13 +271,15 @@ for i in $HAPROXY_BRANCHES; do
 	# the remaining branches still get their releases
 	if [ -n "$TEST" ] && ! test_branch "$i" "$HAPROXY_MINOR"; then
 		HAPROXY_FAILED="$HAPROXY_FAILED $i"
-		git checkout -- "$i"
+		reset_branch "$i"
 		continue
 	fi
 
 	# Name what changed in the commit message; only HAProxy releases are
 	# listed in the README commit message
-	if [ "$HAPROXY_MINOR_OLD" != "$HAPROXY_MINOR" ]; then
+	if ! git cat-file -e "HEAD:$i" 2>/dev/null; then
+		COMMIT_MSG="Add $i branch, triggered by $HAPROXY_MINOR release"
+	elif [ "$HAPROXY_MINOR_OLD" != "$HAPROXY_MINOR" ]; then
 		COMMIT_MSG="Automated commit triggered by $HAPROXY_MINOR release(s)"
 	elif [ "$HAPROXY_SHA256_OLD" != "$HAPROXY_SHA256" ]; then
 		COMMIT_MSG="Automated commit triggered by a replaced HAProxy $HAPROXY_MINOR tarball"
@@ -234,7 +300,7 @@ for i in $HAPROXY_BRANCHES; do
 		if ! git commit -m "$COMMIT_MSG" -- "$i"; then
 			echo "Failure committing $i branch"
 			HAPROXY_FAILED="$HAPROXY_FAILED $i"
-			git checkout HEAD -- "$i"
+			reset_branch "$i"
 			continue
 		fi
 	fi
@@ -320,6 +386,9 @@ fi
 if [ -n "$README_FAILED" ]; then
 	echo "$README_FAILED"
 fi
-if [ -n "$HAPROXY_PARTIAL" ] || [ -n "$HAPROXY_FAILED" ] || [ -n "$README_FAILED" ]; then
+if [ -n "$PROMOTE_FAILED" ]; then
+	echo "$PROMOTE_FAILED"
+fi
+if [ -n "$HAPROXY_PARTIAL" ] || [ -n "$HAPROXY_FAILED" ] || [ -n "$README_FAILED" ] || [ -n "$PROMOTE_FAILED" ]; then
 	exit 1
 fi
