@@ -36,7 +36,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 COPY --from=builder /dataplaneapi /usr/local/bin/dataplaneapi
 COPY --from=builder /dataplaneapi-v2 /usr/local/bin/dataplaneapi-v2
 
-RUN apt-get update && \
+# apt does not retry index files that a mirror being synced serves inconsistently
+RUN for i in 1 2 3 4 5; do apt-get update && break; [ "$i" -lt 5 ] || exit 1; sleep 60; done && \
     apt-get install -y --no-install-recommends procps libssl3t64 zlib1g "libpcre2-*" liblua5.4-0 libatomic1 tar curl socat ca-certificates libjemalloc2 && \
     apt-get install -y --no-install-recommends gcc make libc6-dev libssl-dev libpcre3-dev zlib1g-dev liblua5.4-dev libjemalloc-dev && \
     curl -sfSL "${HAPROXY_SRC_URL}/${HAPROXY_BRANCH}/src/haproxy-${HAPROXY_MINOR}.tar.gz" -o haproxy.tar.gz && \
