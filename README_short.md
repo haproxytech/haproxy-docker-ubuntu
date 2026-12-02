@@ -94,7 +94,7 @@ Despite the tag name, the s6-tagged images are no longer supervised by s6-overla
 In these images `SIGUSR2` reloads HAProxy, and both `SIGTERM` and `SIGUSR1` stop the container. By default HAProxy then stops immediately. Set `USE_SIGUSR1` to any non-empty value to make it finish serving existing connections first. That lasts until `hard-stop-after` in your configuration expires, or without it until Docker's stop timeout, so raise that as well:
 
 ```console
-$ docker run -d -e USE_SIGUSR1=1 --stop-timeout 60 haproxytech/haproxy-ubuntu:s6-3.4
+$ docker run -d -e USE_SIGUSR1=1 --stop-timeout 60 haproxytech/haproxy-ubuntu:s6-3.5
 ```
 
 The services can be managed from inside the container with `gopherd status`, `gopherd restart haproxy`, `gopherd signal haproxy USR2` and so on. For tooling and bind-mounted configuration written for the s6 images, `s6-svc` and `s6-svstat` are still present, including at their old `/command` and `/package/admin/s6/command` paths, and translate to gopherd: `s6-svc -2 /run/s6-rc/servicedirs/haproxy` still reloads HAProxy. The `-o`, `-O`, `-Q` and `-x` flags ask for supervision changes gopherd cannot make at runtime, so they exit 100 with an explanation instead. New scripts should call `gopherd` directly.
@@ -114,7 +114,7 @@ $ docker run -d --name my-running-haproxy --read-only \
     -v haproxy-config:/usr/local/etc/haproxy \
     -v haproxy-dataplaneapi:/usr/local/var/lib/dataplaneapi \
     -p 80:80 -p 443:443 -p 5555:5555 \
-    haproxytech/haproxy-ubuntu:s6-3.4
+    haproxytech/haproxy-ubuntu:s6-3.5
 ```
 
 Docker fills an empty named volume with the image's files on first use, so the container starts from the default configuration. The generated admin password, configuration changes, maps, certificates and SPOE files are then kept when the container is recreated. To read the password:
@@ -126,7 +126,7 @@ $ docker exec my-running-haproxy grep password: /usr/local/etc/haproxy/dataplane
 A bind-mounted host directory is not filled in, and without `haproxy.cfg` and `dataplaneapi.yml` neither service can start, so copy the defaults out of the image first:
 
 ```console
-$ docker create --name haproxy-defaults haproxytech/haproxy-ubuntu:s6-3.4
+$ docker create --name haproxy-defaults haproxytech/haproxy-ubuntu:s6-3.5
 $ docker cp haproxy-defaults:/usr/local/etc/haproxy/. /srv/haproxy/config/
 $ docker cp haproxy-defaults:/usr/local/var/lib/dataplaneapi/. /srv/haproxy/dataplaneapi/
 $ docker rm haproxy-defaults
