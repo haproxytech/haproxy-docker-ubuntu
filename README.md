@@ -1,6 +1,6 @@
 # Supported tags and respective `Dockerfile` links
 
--	[`3.6-dev0`, `s6-3.6-dev0`, `3.6`, `s6-3.6`](https://github.com/haproxytech/haproxy-docker-ubuntu/blob/main/3.6/Dockerfile)
+-	[`3.6-dev1`, `s6-3.6-dev1`, `3.6`, `s6-3.6`](https://github.com/haproxytech/haproxy-docker-ubuntu/blob/main/3.6/Dockerfile)
 -	[`3.5.1`, `s6-3.5.1`, `3.5`, `s6-3.5`, `latest`, `s6-latest`](https://github.com/haproxytech/haproxy-docker-ubuntu/blob/main/3.5/Dockerfile)
 -	[`3.4.10`, `s6-3.4.10`, `3.4`, `s6-3.4`](https://github.com/haproxytech/haproxy-docker-ubuntu/blob/main/3.4/Dockerfile)
 -	[`3.3.20`, `s6-3.3.20`, `3.3`, `s6-3.3`](https://github.com/haproxytech/haproxy-docker-ubuntu/blob/main/3.3/Dockerfile)
