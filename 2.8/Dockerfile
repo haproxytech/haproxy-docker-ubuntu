@@ -20,12 +20,12 @@ LABEL maintainer="Dinko Korunic <dkorunic@haproxy.com>"
 LABEL Name=HAProxy
 LABEL Release="Community Edition"
 LABEL Vendor=HAProxy
-LABEL Version=2.8.33
+LABEL Version=2.8.34
 LABEL RUN="/usr/bin/docker -d IMAGE"
 
 ENV HAPROXY_BRANCH=2.8
-ENV HAPROXY_MINOR=2.8.33
-ENV HAPROXY_SHA256=bb968c3b241692c448672d4c90bddb1e759cdeaf0d4eab1178c734b162fd5f48
+ENV HAPROXY_MINOR=2.8.34
+ENV HAPROXY_SHA256=0fdf840a596c19484e2287bd6d9bd0b864ce27d62271270fb626098e3a423f7c
 ENV HAPROXY_SRC_URL=https://www.haproxy.org/download
 
 ENV HAPROXY_UID=haproxy
