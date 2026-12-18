@@ -1,7 +1,7 @@
 FROM golang:alpine AS builder
 
 ENV DATAPLANE_MINOR=3.5.0
-ENV DATAPLANE_V2_MINOR=2.9.34
+ENV DATAPLANE_V2_MINOR=2.9.35
 ENV DATAPLANE_URL=https://github.com/haproxytech/dataplaneapi.git
 
 RUN apk add --no-cache ca-certificates git make && \
