@@ -18,8 +18,8 @@ RUN for i in 1 2 3 4 5; do apt-get update && break; [ "$i" -lt 5 ] || exit 1; sl
 FROM ubuntu:noble AS hapce-builder
 
 ENV HAPROXY_BRANCH=3.2
-ENV HAPROXY_MINOR=3.2.29
-ENV HAPROXY_SHA256=3454c5c0149796ff08d32e7a74c29ad21a23ad67d2ba640ca6f3a31d323460b1
+ENV HAPROXY_MINOR=3.2.30
+ENV HAPROXY_SHA256=8dab59f823e24e6a55c7caa9642e10303a931708643e4cdb7d84153ea087c401
 ENV HAPROXY_SRC_URL=https://www.haproxy.org/download
 
 COPY --from=awslc-builder /opt/aws-lc /opt/aws-lc
@@ -53,12 +53,12 @@ LABEL maintainer="Dinko Korunic <dkorunic@haproxy.com>"
 LABEL Name=HAProxy
 LABEL Release="Community Edition"
 LABEL Vendor=HAProxy
-LABEL Version=3.2.29
+LABEL Version=3.2.30
 LABEL RUN="/usr/bin/docker -d IMAGE"
 
 ENV HAPROXY_BRANCH=3.2
-ENV HAPROXY_MINOR=3.2.29
-ENV HAPROXY_SHA256=3454c5c0149796ff08d32e7a74c29ad21a23ad67d2ba640ca6f3a31d323460b1
+ENV HAPROXY_MINOR=3.2.30
+ENV HAPROXY_SHA256=8dab59f823e24e6a55c7caa9642e10303a931708643e4cdb7d84153ea087c401
 ENV HAPROXY_SRC_URL=https://www.haproxy.org/download
 
 ENV HAPROXY_UID=haproxy
